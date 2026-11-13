@@ -1,0 +1,552 @@
+/*! okAccess 1.0.0 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
+ * Source of record: the okAccess tool repo (overallmedia/okAccess). Never edit a copy: update it from there.
+ *
+ * Embed (anywhere, ideally in <head>):
+ *   <script async src="/okaccess/okaccess.js"></script>
+ *
+ * Optional data-* attributes on the script tag:
+ *   data-lang       it | en | fr | de | es            (default: <html lang>)
+ *   data-position   bottom-left | bottom-right | top-left | top-right   (default: bottom-left)
+ *   data-accent     panel accent colour               (default: #1a4fd6)
+ *   data-launcher   "tab" = a small tab flush to the side edge (bottom-left / bottom-right) instead of the round button;
+ *                   "none" = no launcher: open the panel from any [data-okaccess-open] element
+ *   data-icons      extra selector of icon-font elements that must keep their font and spacing
+ *   data-media      extra selector of elements showing photos as CSS backgrounds (kept true in dark theme)
+ *   data-storage    localStorage key                   (default: okaccess)
+ *
+ * Host hooks: CSS variables --okaccess-x / --okaccess-y (launcher offsets), window.okAccess
+ * (open, close, toggle, set, reset, state), event "okaccess:change" on document.
+ *
+ * It only changes presentation. It never touches ARIA, never detects assistive technology.
+ */
+(function (w, d) {
+    'use strict';
+    if (w.okAccess) {
+        return;
+    }
+
+    var cfg = (d.currentScript && d.currentScript.dataset) || {};
+    var root = d.documentElement;
+    var KEY = cfg.storage || 'okaccess';
+    var ATTR = 'data-okaccess';
+    var SCALES = [1, 1.15, 1.3, 1.5, 1.75, 2];
+    var COLORS = ['contrast', 'dark', 'gray'];
+    var TOGGLES = ['spacing', 'font', 'links', 'motion', 'cursor', 'guide'];
+    var PX = /^(-?[\d.]+)px$/;
+    var finePointer = !!w.matchMedia && w.matchMedia('(hover:hover) and (pointer:fine)').matches;
+    var state = load();
+    var host, shadow, launcher, panel, guideBar, fxOff = false, lottieTries = 0;
+
+    // ---------------------------------------------------------------- state
+
+    function load() {
+        var s = {};
+        try {
+            s = JSON.parse(w.localStorage.getItem(KEY)) || {};
+        } catch (e) {}
+        // The OS preference is the default until the visitor decides otherwise.
+        if (s.motion == null && w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            s.motion = 1;
+        }
+        return s;
+    }
+
+    function save() {
+        try {
+            w.localStorage.setItem(KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function set(key, value) {
+        if (COLORS.indexOf(key) > -1) {
+            state.color = value ? key : '';
+        } else if (key === 'text') {
+            state.text = Math.max(0, Math.min(SCALES.length - 1, value | 0));
+        } else {
+            state[key] = value ? 1 : 0;
+        }
+        save();
+        apply();
+        d.dispatchEvent(new CustomEvent('okaccess:change', {detail: state}));
+    }
+
+    function reset() {
+        try {
+            w.localStorage.removeItem(KEY);
+        } catch (e) {}
+        state = load();
+        apply();
+        d.dispatchEvent(new CustomEvent('okaccess:change', {detail: state}));
+    }
+
+    function isOn(key) {
+        return COLORS.indexOf(key) > -1 ? state.color === key : !!state[key];
+    }
+
+    // ---------------------------------------------------------------- page adjustments
+
+    function apply() {
+        var scale = SCALES[state.text | 0] || 1;
+        var tokens = TOGGLES.filter(isOn);
+        if (state.color) {
+            tokens.push(state.color);
+        }
+        if (tokens.length) {
+            pageCss();
+            root.setAttribute(ATTR, tokens.join(' '));
+        } else {
+            root.removeAttribute(ATTR);
+        }
+
+        if (scale > 1) {
+            root.style.setProperty('--okaccess-scale', scale);
+        } else {
+            root.style.removeProperty('--okaccess-scale');
+        }
+        scaleText(scale > 1);
+
+        // jQuery animations are JS-driven: CSS cannot stop them.
+        if (w.jQuery && w.jQuery.fx && (state.motion || fxOff)) {
+            w.jQuery.fx.off = fxOff = !!state.motion;
+        }
+        if (state.motion) {
+            each(d.querySelectorAll('video'), function (video) {
+                if (video.autoplay && !video.paused) {
+                    video.pause();
+                }
+            });
+        }
+        lottieTries = 10;
+        lottie();
+
+        guide(isOn('guide') && finePointer);
+        if (launcher) {
+            launcher.lastChild.hidden = !(tokens.length || scale > 1);
+        }
+        if (panel) {
+            syncPanel();
+        }
+    }
+
+    // Lottie players draw on a canvas from JS: no CSS rule reaches them.
+    function lottie() {
+        var pending = false;
+        each(d.querySelectorAll('dotlottie-wc,dotlottie-player,lottie-player'), function (element) {
+            var player = element.dotLottie || (element.pause && element);
+            if (!player) {
+                pending = true; // the player is created after its engine has loaded
+                return;
+            }
+            try {
+                if (!element.okaccess) {
+                    element.okaccess = 1;
+                    player.addEventListener('play', function () {
+                        if (state.motion) {
+                            player.pause();
+                        }
+                    });
+                }
+                if (state.motion) {
+                    player.pause();
+                    element.okaccess = 2;
+                } else if (element.okaccess === 2) {
+                    element.okaccess = 1;
+                    player.play();
+                }
+            } catch (e) {}
+        });
+        if (pending && state.motion && lottieTries-- > 0) {
+            setTimeout(lottie, 500);
+        }
+    }
+
+    function pageCss() {
+        if (d.getElementById('okaccess-css')) {
+            return;
+        }
+        // Two ID-level :not() so that a host theme full of !important class chains still loses.
+        var on = function (token) {
+            return 'html[' + ATTR + '~=' + token + ']:not(#_):not(#_)';
+        };
+        var icons = ':not(i):not([class*="fa-"]):not([class^="icon-"]):not([class*=" icon-"])' +
+                (cfg.icons ? ':not(' + cfg.icons + ')' : '');
+        var media = 'img,video,picture,canvas,iframe,[style*="background-image"]' + (cfg.media ? ',' + cfg.media : '');
+        var clickable = 'a,button,[role=button],[role=link],input[type=submit],input[type=button],summary';
+        var selected = '.active,.selected,[aria-selected=true],[aria-pressed=true],[aria-current],[aria-checked=true]';
+        var invert = 'filter:invert(1) hue-rotate(180deg)!important';
+        var arrow = function (fill) {
+            return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'48\' height=\'48\' viewBox=\'0 0 24 24\'%3E' +
+                    '%3Cpath d=\'M4 2l15 11h-7.5l4 8-3 1.5-4-8L4 19z\' fill=\'%23' + fill + '\' stroke=\'%23' +
+                    (fill === '000' ? 'fff' : '000') + '\' stroke-width=\'1.5\'/%3E%3C/svg%3E") 8 4';
+        };
+        var css =
+                // WCAG 1.4.12 values
+                on('spacing') + ' body *' + icons + '{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' +
+                on('font') + ' body *' + icons + '{font-family:Verdana,Tahoma,"DejaVu Sans",Arial,sans-serif!important}' +
+                on('links') + ' a{text-decoration:underline!important;text-decoration-thickness:.12em!important}' +
+                // Links are often whole cards or logos: underline them, outline only real buttons.
+                on('links') + ' :is(button,[role=button],input[type=submit],input[type=button]){outline:2px solid currentColor!important;outline-offset:2px!important}' +
+                on('links') + ' :focus-visible{outline:3px solid #000!important;outline-offset:2px!important;box-shadow:0 0 0 6px #ffd400!important}' +
+                // A tiny duration instead of "none": transitionend / animationend listeners still fire.
+                on('motion') + ' *,' + on('motion') + ' *::before,' + on('motion') + ' *::after{animation-duration:.001ms!important;' +
+                'animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}' +
+                on('cursor') + ' *{cursor:' + arrow('000') + ',auto!important}' +
+                on('cursor') + ' :is(' + clickable + ',label,select,[onclick]),' + on('cursor') + ' :is(a,button) *{cursor:' + arrow('ffd400') + ',pointer!important}' +
+                // A filter on the root element keeps position:fixed descendants anchored to the viewport.
+                on('gray') + '{filter:grayscale(1)!important}' +
+                on('dark') + '{' + invert + ';background-color:#fff}' +
+                on('dark') + ' :is(' + media + '){' + invert + '}' +
+                // Forced colours. Empty elements keep their paint (bars, dots, overlays, swatches).
+                on('contrast') + ' body *:not(img):not(svg):not(svg *):not(video):not(:empty){color:#000!important;background-color:#fff!important;' +
+                'border-color:#000!important;text-shadow:none!important}' +
+                on('contrast') + ' body :is(a,a *){color:#0000c8!important;text-decoration:underline!important}' +
+                on('contrast') + ' body :is(button,[role=button],input,select,textarea){border:2px solid #000!important}' +
+                // What is chosen must stay evident once colours are flattened.
+                on('contrast') + ' body :is(' + selected + '),' + on('contrast') + ' body :is(' + selected + ') *:not(:empty){' +
+                'color:#fff!important;background-color:#000!important}';
+        var style = d.createElement('style');
+        style.id = 'okaccess-css';
+        style.textContent = css;
+        d.head.appendChild(style);
+    }
+
+    // Sites sized in px do not follow the root font-size: every font-size / line-height declaration of
+    // the readable stylesheets is re-emitted in the same order (the cascade is unchanged), px ones scaled.
+    function scaleText(active) {
+        var style = d.getElementById('okaccess-scale');
+        if (!active) {
+            if (style) {
+                style.remove();
+            }
+            return;
+        }
+        var scaled = function (value) {
+            return value.replace(PX, 'calc($1px*var(--okaccess-scale,1))');
+        };
+        var declaration = function (rule, property) {
+            var value = rule.style.getPropertyValue(property);
+            if (!value || (property === 'line-height' && !PX.test(value))) {
+                return '';
+            }
+            return property + ':' + scaled(value) + (rule.style.getPropertyPriority(property) ? '!important' : '') + ';';
+        };
+        var walk = function (rules) {
+            var out = '';
+            for (var i = 0; i < rules.length; i++) {
+                var rule = rules[i];
+                if (rule.styleSheet) {
+                    try {
+                        out += walk(rule.styleSheet.cssRules);
+                    } catch (e) {}
+                } else if (rule.selectorText && rule.style) {
+                    var declarations = declaration(rule, 'font-size') + declaration(rule, 'line-height');
+                    if (declarations) {
+                        out += rule.selectorText + '{' + declarations + '}';
+                    }
+                } else if (rule.cssRules && rule.conditionText) {
+                    var inner = walk(rule.cssRules);
+                    if (inner) {
+                        out += (rule.media ? '@media ' : '@supports ') + rule.conditionText + '{' + inner + '}';
+                    }
+                }
+            }
+            return out;
+        };
+        var css = 'html{font-size:calc(100%*var(--okaccess-scale,1))}';
+        each(d.styleSheets, function (sheet) {
+            if (sheet.ownerNode && /^okaccess/.test(sheet.ownerNode.id)) {
+                return;
+            }
+            try {
+                css += walk(sheet.cssRules);
+            } catch (e) {} // cross-origin stylesheet: not readable, left as it is
+        });
+        if (!style) {
+            style = d.createElement('style');
+            style.id = 'okaccess-scale';
+        }
+        if (style.textContent !== css) {
+            style.textContent = css;
+        }
+        d.head.appendChild(style); // always last, after stylesheets added later
+        each(d.querySelectorAll('[style*="font-size"]'), function (element) {
+            if (PX.test(element.style.fontSize)) {
+                element.style.fontSize = scaled(element.style.fontSize);
+            }
+        });
+    }
+
+    function guide(active) {
+        if (!active) {
+            if (guideBar) {
+                guideBar.hidden = true;
+            }
+            return;
+        }
+        if (!guideBar) {
+            if (!shadow) {
+                return;
+            }
+            guideBar = node('div', {'class': 'gd'});
+            shadow.firstChild.appendChild(guideBar);
+            d.addEventListener('mousemove', function (event) {
+                if (!guideBar.hidden) {
+                    guideBar.style.top = event.clientY + 'px';
+                }
+            }, {passive: true});
+        }
+        guideBar.hidden = false;
+    }
+
+    // ---------------------------------------------------------------- UI (Shadow DOM: host CSS stays out)
+
+    var TEXTS = {
+        it: ['Accessibilità', 'Apri le opzioni di accessibilità', 'Chiudi', 'Dimensione del testo', 'Riduci il testo', 'Ingrandisci il testo',
+            'Spaziatura del testo', 'Carattere più leggibile', 'Alto contrasto', 'Tema scuro', 'Scala di grigi',
+            'Evidenzia link e pulsanti', 'Ferma le animazioni', 'Cursore grande', 'Guida di lettura', 'Ripristina'],
+        en: ['Accessibility', 'Open accessibility options', 'Close', 'Text size', 'Smaller text', 'Larger text',
+            'Text spacing', 'More readable font', 'High contrast', 'Dark theme', 'Greyscale',
+            'Highlight links and buttons', 'Stop animations', 'Large cursor', 'Reading guide', 'Reset'],
+        fr: ['Accessibilité', 'Ouvrir les options d’accessibilité', 'Fermer', 'Taille du texte', 'Réduire le texte', 'Agrandir le texte',
+            'Espacement du texte', 'Police plus lisible', 'Contraste élevé', 'Thème sombre', 'Niveaux de gris',
+            'Surligner liens et boutons', 'Arrêter les animations', 'Grand curseur', 'Guide de lecture', 'Réinitialiser'],
+        de: ['Barrierefreiheit', 'Optionen für Barrierefreiheit öffnen', 'Schließen', 'Textgröße', 'Text verkleinern', 'Text vergrößern',
+            'Textabstand', 'Besser lesbare Schrift', 'Hoher Kontrast', 'Dunkles Design', 'Graustufen',
+            'Links und Schaltflächen hervorheben', 'Animationen stoppen', 'Großer Mauszeiger', 'Lesehilfe', 'Zurücksetzen'],
+        es: ['Accesibilidad', 'Abrir las opciones de accesibilidad', 'Cerrar', 'Tamaño del texto', 'Reducir el texto', 'Ampliar el texto',
+            'Espaciado del texto', 'Fuente más legible', 'Alto contraste', 'Tema oscuro', 'Escala de grises',
+            'Resaltar enlaces y botones', 'Detener las animaciones', 'Cursor grande', 'Guía de lectura', 'Restablecer']
+    };
+    var T = TEXTS[(cfg.lang || root.lang || 'it').slice(0, 2).toLowerCase()] || TEXTS.en;
+
+    // key, label index, icon path (24x24, stroked)
+    var TILES = [
+        ['spacing', 6, 'M9 6h12M9 12h12M9 18h12M3 8l2-3 2 3M3 16l2 3 2-3M5 5v14'],
+        ['font', 7, 'M3 19L9 5l6 14M5.5 14h7M20 19v-9M17 10h3'],
+        ['contrast', 8, 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18M12 7h7.5M12 12h9M12 17h7.5'],
+        ['dark', 9, 'M20 14.5A8.5 8.5 0 019.5 4a7 7 0 1010.5 10.5z'],
+        ['gray', 10, 'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z'],
+        ['links', 11, 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1'],
+        ['motion', 12, 'M9 5v14M15 5v14'],
+        ['cursor', 13, 'M5 3l14 9-6 1.5 3.5 6.5-2.5 1.5L10.5 15 6 19z'],
+        ['guide', 14, 'M3 12h18M6 7h12M6 17h12']
+    ];
+
+    function each(list, fn) {
+        Array.prototype.forEach.call(list, fn);
+    }
+
+    function node(tag, attributes, html) {
+        var element = d.createElement(tag);
+        for (var name in attributes) {
+            element.setAttribute(name, attributes[name]);
+        }
+        if (html) {
+            element.innerHTML = html;
+        }
+        return element;
+    }
+
+    function icon(path) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    }
+
+    function mount() {
+        if (host || !d.body) {
+            return;
+        }
+        var position = (cfg.position || 'bottom-left').split('-');
+        var corner = position[0] + ':calc(var(--okaccess-y,16px) + env(safe-area-inset-' + position[0] + ',0px));' +
+                position[1] + ':var(--okaccess-x,16px);';
+        host = node('okaccess-root');
+        shadow = host.attachShadow({mode: 'open'});
+        shadow.innerHTML = '<div class="w"><style>' +
+                '.w{all:initial;font:400 calc(clamp(15px,4.2vw,17px)*min(var(--okaccess-scale,1),1.3))/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14161a;--a:' + (cfg.accent || '#1a4fd6').replace(/[^#\w(),.% -]/g, '') + '}' +
+                '*{box-sizing:border-box}' +
+                'button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;margin:0;padding:0}' +
+                ':focus-visible{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 6px #ffd400}' +
+                '[hidden]{display:none!important}' +
+                '.l{position:fixed;z-index:2147483000;' + corner + 'width:3em;height:3em;min-width:44px;min-height:44px;border-radius:50%;background:var(--a);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}' +
+                '.l svg{width:1.9em;height:1.9em}' +
+                // Tab: flush to the side edge, rounded on the inner side only.
+                '.l.tab{' + position[1] + ':0;' + position[0] + ':calc(var(--okaccess-y,50px) + env(safe-area-inset-' + position[0] + ',0px));width:2.5em;height:2.75em;min-width:40px;' +
+                'border-' + position[1] + ':0;border-radius:' + (position[1] === 'left' ? '0 .5em .5em 0' : '.5em 0 0 .5em') + '}' +
+                '.l.tab svg{width:1.6em;height:1.6em}' +
+                (position[1] === 'right' ? '.l.tab span{right:auto;left:-.15em}' : '') +
+                '.l span{position:absolute;top:-.15em;right:-.15em;width:.9em;height:.9em;border-radius:50%;background:#ffd400;border:2px solid #000}' +
+                '.p{position:fixed;z-index:2147483001;' + corner + 'width:min(24em,calc(100vw - 2*var(--okaccess-x,16px)));max-height:min(40em,calc(100dvh - 2*var(--okaccess-y,16px)));overflow:hidden auto;overscroll-behavior:contain;background:#fff;border-radius:1em;padding:0 1em 1em;box-shadow:0 8px 40px rgba(0,0,0,.4);border:1px solid #c9ced6}' +
+                '@media (max-width:560px){.p{left:0;right:0;bottom:0;top:auto;width:auto;max-height:88dvh;border-radius:1em 1em 0 0;padding-bottom:calc(1em + env(safe-area-inset-bottom,0px))}}' +
+                // The way out stays in sight while the options scroll.
+                '.h{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -1em .6em;padding:.8em 1em .6em;background:#fff;border-bottom:1px solid #c9ced6}' +
+                'h2{margin:0;font-size:1.2em;font-weight:700}' +
+                '.x,.s button{width:2.75em;height:2.75em;border-radius:50%;background:#eef1f5;display:grid;place-items:center;font-size:1em;font-weight:700}' +
+                '.x svg{width:1.2em;height:1.2em}' +
+                '.s{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5em;padding:.6em .75em;border:2px solid #c9ced6;border-radius:.75em;margin-bottom:.6em}' +
+                '.s div{display:flex;align-items:center;gap:.5em}' +
+                '.s output{min-width:3.2em;text-align:center;font-weight:700}' +
+                '.s button:disabled{opacity:.35;cursor:default}' +
+                '.g{display:grid;grid-template-columns:1fr 1fr;gap:.6em}' +
+                '.t{display:flex;flex-direction:column;align-items:flex-start;gap:.4em;min-height:4.8em;padding:.7em 2em .7em .7em;border:2px solid #c9ced6;border-radius:.75em;text-align:left;position:relative;line-height:1.25}' +
+                '.t svg{width:1.5em;height:1.5em;flex:none}' +
+                '.t[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#fff}' +
+                '.t[aria-pressed=true]::after{content:"\\2713";position:absolute;top:.55em;right:.7em;font-weight:700}' +
+                '.r{margin-top:.6em;width:100%;min-height:2.75em;padding:.6em;border-radius:.75em;background:#eef1f5;font-weight:600}' +
+                '.gd{position:fixed;left:0;right:0;top:-9em;height:.7em;margin-top:.9em;background:rgba(255,212,0,.6);border-top:2px solid #000;border-bottom:2px solid #000;pointer-events:none;z-index:2147483002}' +
+                '</style></div>';
+        var wrap = shadow.firstChild;
+
+        launcher = node('button', {'class': 'l', type: 'button', 'aria-label': T[1], 'aria-haspopup': 'dialog', 'aria-expanded': 'false'},
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2" fill="currentColor"/>' +
+                '<path d="M4 9h16M12 9v6l-3.5 6M12 15l3.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+                '<span hidden></span>');
+        launcher.hidden = cfg.launcher === 'none';
+        if (cfg.launcher === 'tab') {
+            launcher.classList.add('tab');
+        }
+        launcher.addEventListener('click', toggle);
+        wrap.appendChild(launcher);
+
+        // Bootstrap-like modals pull focus back when it lands outside them: keep ours.
+        host.addEventListener('focusin', function (event) {
+            event.stopPropagation();
+        });
+        d.body.appendChild(host);
+
+        d.addEventListener('click', function (event) {
+            var opener = event.target.closest && event.target.closest('[data-okaccess-open]');
+            if (opener) {
+                event.preventDefault();
+                open(opener);
+            } else if (panel && !panel.hidden && event.target !== host) {
+                close();
+            }
+        });
+        d.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && panel && !panel.hidden) {
+                close();
+            }
+        });
+    }
+
+    function buildPanel() {
+        panel = node('div', {'class': 'p', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'okaccess-t'},
+                '<div class="h"><h2 id="okaccess-t">' + T[0] + '</h2><button type="button" class="x" aria-label="' + T[2] + '">' + icon('M6 6l12 12M18 6L6 18') + '</button></div>' +
+                '<div class="s"><span id="okaccess-s">' + T[3] + '</span><div role="group" aria-labelledby="okaccess-s">' +
+                '<button type="button" data-step="-1" aria-label="' + T[4] + '">A−</button><output aria-live="polite"></output>' +
+                '<button type="button" data-step="1" aria-label="' + T[5] + '">A+</button></div></div>' +
+                '<div class="g">' + TILES.map(function (tile) {
+                    var pointerOnly = (tile[0] === 'cursor' || tile[0] === 'guide') && !finePointer;
+                    return pointerOnly ? '' : '<button type="button" class="t" data-key="' + tile[0] + '">' + icon(tile[2]) + '<span>' + T[tile[1]] + '</span></button>';
+                }).join('') + '</div>' +
+                '<button type="button" class="r">' + T[15] + '</button>');
+        panel.addEventListener('click', function (event) {
+            var button = event.target.closest('button');
+            if (!button) {
+                return;
+            }
+            if (button.dataset.key) {
+                set(button.dataset.key, !isOn(button.dataset.key));
+            } else if (button.dataset.step) {
+                set('text', (state.text | 0) + (+button.dataset.step));
+            } else if (button.className === 'r') {
+                reset();
+            } else {
+                close();
+            }
+        });
+        panel.addEventListener('keydown', function (event) {
+            if (event.key !== 'Tab') {
+                return;
+            }
+            var buttons = panel.querySelectorAll('button:not(:disabled)');
+            var first = buttons[0], last = buttons[buttons.length - 1];
+            if (event.shiftKey && shadow.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && shadow.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+        shadow.firstChild.appendChild(panel);
+        syncPanel();
+    }
+
+    function syncPanel() {
+        var level = state.text | 0;
+        panel.querySelector('output').textContent = Math.round(SCALES[level] * 100) + '%';
+        var steps = panel.querySelectorAll('[data-step]');
+        // A disabled button drops the focus: hand it to its twin.
+        if (shadow.activeElement === steps[0] && level === 0) {
+            steps[1].focus();
+        } else if (shadow.activeElement === steps[1] && level === SCALES.length - 1) {
+            steps[0].focus();
+        }
+        steps[0].disabled = level === 0;
+        steps[1].disabled = level === SCALES.length - 1;
+        each(panel.querySelectorAll('[data-key]'), function (button) {
+            button.setAttribute('aria-pressed', isOn(button.dataset.key) ? 'true' : 'false');
+        });
+    }
+
+    var returnFocus;
+
+    function open(opener) {
+        mount();
+        if (!host) {
+            return;
+        }
+        if (!panel) {
+            buildPanel();
+        }
+        returnFocus = opener && opener.focus ? opener : launcher;
+        panel.hidden = false;
+        launcher.setAttribute('aria-expanded', 'true');
+        panel.querySelector('.x').focus();
+    }
+
+    function close() {
+        if (!panel || panel.hidden) {
+            return;
+        }
+        panel.hidden = true;
+        launcher.setAttribute('aria-expanded', 'false');
+        if (returnFocus && returnFocus.focus) {
+            returnFocus.focus();
+        }
+    }
+
+    function toggle() {
+        if (panel && !panel.hidden) {
+            close();
+        } else {
+            open();
+        }
+    }
+
+    // ---------------------------------------------------------------- boot
+
+    w.okAccess = {
+        open: open,
+        close: close,
+        toggle: toggle,
+        set: set,
+        reset: reset,
+        get state() {
+            return JSON.parse(JSON.stringify(state));
+        }
+    };
+
+    apply(); // as early as possible: attributes on <html> before the first paint when the file is cached
+    function ready() {
+        mount();
+        apply();
+    }
+    if (d.readyState === 'loading') {
+        d.addEventListener('DOMContentLoaded', ready);
+    } else {
+        ready();
+    }
+    // Stylesheets and jQuery that arrive late.
+    w.addEventListener('load', apply);
+})(window, document);

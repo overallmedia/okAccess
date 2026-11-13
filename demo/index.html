@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>okAccess — demo</title>
+<style>
+  html { font-size: clamp(15px, 1vw + 12px, 18px); }
+  body { margin: 0; font-family: Georgia, serif; color: #333; background: #f4f1ec; }
+  header { position: fixed; inset: 0 0 auto 0; background: #00c3b2; color: #fff; padding: .8rem 1.2rem; font-weight: 700; }
+  main { max-width: 42rem; margin: 0 auto; padding: 5rem 1.2rem 6rem; }
+  h1 { font-size: 30px; }
+  p { font-size: 15px; line-height: 20px; color: #888; }
+  .card { background: #fff; border-radius: 12px; padding: 1rem; margin: 1rem 0; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  .choices { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .choices button { font: inherit; padding: .7rem 1rem; border-radius: 8px; border: 2px solid #ddd; background: #fff; color: #888; cursor: pointer; }
+  .choices button.selected { background: #00c3b2; border-color: #00c3b2; color: #fff; }
+  .dot { width: 2rem; height: 2rem; border-radius: 50%; background: #d0012b; animation: bounce 1s infinite alternate; }
+  @keyframes bounce { to { transform: translateY(-1rem); } }
+  .photo { height: 10rem; border-radius: 12px; background: linear-gradient(135deg, #264653, #e9c46a 60%, #e76f51); }
+</style>
+<script async src="../okaccess.js" data-launcher="tab" data-position="bottom-left"></script>
+</head>
+<body>
+<header>Testata fissa: deve restare in alto con ogni opzione</header>
+<main>
+  <h1>Pagina di prova</h1>
+  <p>Testo grigio su bianco in pixel fissi, come nei siti più vecchi: serve a provare dimensione del testo, spaziatura e alto contrasto. <a href="#">Un collegamento</a> dentro il paragrafo.</p>
+  <div class="card">
+    <p>Una scelta con stato selezionato: deve restare evidente anche in alto contrasto.</p>
+    <div class="choices">
+      <button type="button">10:30</button><button type="button" class="selected">11:00</button><button type="button">11:30</button>
+    </div>
+  </div>
+  <div class="card"><p>Un'animazione continua: si ferma con «Ferma le animazioni».</p><div class="dot"></div></div>
+  <div class="card"><p>Un'immagine di sfondo.</p><div class="photo"></div></div>
+  <p>Altro testo per far scorrere la pagina. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+  <p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+</main>
+<script>
+  document.querySelectorAll('.choices button').forEach(function (button) {
+    button.addEventListener('click', function () {
+      document.querySelectorAll('.choices button').forEach(function (other) { other.classList.toggle('selected', other === button); });
+    });
+  });
+</script>
+</body>
+</html>
