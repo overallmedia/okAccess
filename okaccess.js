@@ -1,5 +1,5 @@
 /*! okAccess 1.0.0 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
- * Source of record: the okAccess tool repo (overallmedia/okAccess). Never edit a copy: update it from there.
+ * https://github.com/overallmedia/okAccess - MIT License
  *
  * Embed (anywhere, ideally in <head>):
  *   <script async src="/okaccess/okaccess.js"></script>
@@ -8,13 +8,14 @@
  *   data-lang       it | en | fr | de | es            (default: <html lang>)
  *   data-position   bottom-left | bottom-right | top-left | top-right   (default: bottom-left)
  *   data-accent     panel accent colour               (default: #1a4fd6)
- *   data-launcher   "tab" = a small tab flush to the side edge (bottom-left / bottom-right) instead of the round button;
+ *   data-launcher   "tab" = a small tab flush to the side edge instead of the round button;
  *                   "none" = no launcher: open the panel from any [data-okaccess-open] element
  *   data-icons      extra selector of icon-font elements that must keep their font and spacing
  *   data-media      extra selector of elements showing photos as CSS backgrounds (kept true in dark theme)
  *   data-storage    localStorage key                   (default: okaccess)
  *
- * Host hooks: CSS variables --okaccess-x / --okaccess-y (launcher offsets), window.okAccess
+ * Host hooks: CSS variables --okaccess-x / --okaccess-y (launcher distance from the side / from the
+ * top or bottom edge; the panel keeps its own place), window.okAccess
  * (open, close, toggle, set, reset, state), event "okaccess:change" on document.
  *
  * It only changes presentation. It never touches ARIA, never detects assistive technology.
@@ -317,7 +318,7 @@
             'Espaciado del texto', 'Fuente más legible', 'Alto contraste', 'Tema oscuro', 'Escala de grises',
             'Resaltar enlaces y botones', 'Detener las animaciones', 'Cursor grande', 'Guía de lectura', 'Restablecer']
     };
-    var T = TEXTS[(cfg.lang || root.lang || 'it').slice(0, 2).toLowerCase()] || TEXTS.en;
+    var T = TEXTS[(cfg.lang || root.lang || 'en').slice(0, 2).toLowerCase()] || TEXTS.en;
 
     // key, label index, icon path (24x24, stroked)
     var TILES = [
@@ -374,7 +375,7 @@
                 '.l.tab svg{width:1.6em;height:1.6em}' +
                 (position[1] === 'right' ? '.l.tab span{right:auto;left:-.15em}' : '') +
                 '.l span{position:absolute;top:-.15em;right:-.15em;width:.9em;height:.9em;border-radius:50%;background:#ffd400;border:2px solid #000}' +
-                '.p{position:fixed;z-index:2147483001;' + corner + 'width:min(24em,calc(100vw - 2*var(--okaccess-x,16px)));max-height:min(40em,calc(100dvh - 2*var(--okaccess-y,16px)));overflow:hidden auto;overscroll-behavior:contain;background:#fff;border-radius:1em;padding:0 1em 1em;box-shadow:0 8px 40px rgba(0,0,0,.4);border:1px solid #c9ced6}' +
+                '.p{position:fixed;z-index:2147483001;' + position[0] + ':calc(16px + env(safe-area-inset-' + position[0] + ',0px));' + position[1] + ':16px;width:min(24em,calc(100vw - 32px));max-height:min(40em,calc(100vh - 32px));max-height:min(40em,calc(100dvh - 32px));overflow:hidden auto;overscroll-behavior:contain;background:#fff;border-radius:1em;padding:0 1em 1em;box-shadow:0 8px 40px rgba(0,0,0,.4);border:1px solid #c9ced6}' +
                 '@media (max-width:560px){.p{left:0;right:0;bottom:0;top:auto;width:auto;max-height:88dvh;border-radius:1em 1em 0 0;padding-bottom:calc(1em + env(safe-area-inset-bottom,0px))}}' +
                 // The way out stays in sight while the options scroll.
                 '.h{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -1em .6em;padding:.8em 1em .6em;background:#fff;border-bottom:1px solid #c9ced6}' +

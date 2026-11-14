@@ -1,10 +1,15 @@
 <?php
 /**
  * Plugin Name: okAccess
- * Description: Accessibility preferences panel (text size, spacing, contrast, dark theme, motion…). One local file, no external calls.
+ * Plugin URI: https://github.com/overallmedia/okAccess
+ * Description: Accessibility preferences panel (text size, spacing, contrast, dark theme, motion…). One local file, no tracking, no external calls.
  * Version: 1.0.0
- * Author: Overall Media
- * License: Proprietary
+ * Requires at least: 5.8
+ * Requires PHP: 7.4
+ * Author: Overall
+ * Author URI: https://www.overall.it
+ * License: MIT
+ * License URI: https://opensource.org/licenses/MIT
  *
  * Settings, all optional, in wp-config.php or through the "okaccess_options" filter:
  *   define('OKACCESS_LAUNCHER', 'tab');           // tab | round | none
