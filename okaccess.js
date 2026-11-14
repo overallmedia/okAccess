@@ -16,7 +16,8 @@
  *
  * Host hooks: CSS variables --okaccess-x / --okaccess-y (launcher distance from the side / from the
  * top or bottom edge; the panel keeps its own place), window.okAccess
- * (open, close, toggle, set, reset, state), event "okaccess:change" on document.
+ * (open, close, toggle, set, reset, state), events "okaccess:open" and "okaccess:change" on document
+ * (detail: {option, value, state}) - the hook for your own first-party analytics, if you want any.
  *
  * It only changes presentation. It never touches ARIA, never detects assistive technology.
  */
@@ -34,9 +35,13 @@
     var COLORS = ['contrast', 'dark', 'gray'];
     var TOGGLES = ['spacing', 'font', 'links', 'motion', 'cursor', 'guide'];
     var PX = /^(-?[\d.]+)px$/;
+    var CONTROLS = /(^|[^\w-])(input|select|textarea|button)(?![\w-])|form-control|(^|[^\w-])\.btn(?![\w-])/i;
     var finePointer = !!w.matchMedia && w.matchMedia('(hover:hover) and (pointer:fine)').matches;
     var state = load();
-    var host, shadow, launcher, panel, guideBar, fxOff = false, lottieTries = 0;
+    var CLICK = 'data-okaccess-click';
+    var NATIVE = 'a,button,input,select,textarea,label,summary,[role=button],[role=link]';
+    var PICTURE = 'img,svg,picture';
+    var host, shadow, launcher, panel, guideBar, observer, hoverOn, hoverOff, fxOff = false, lottieTries = 0;
 
     // ---------------------------------------------------------------- state
 
@@ -68,7 +73,12 @@
         }
         save();
         apply();
-        d.dispatchEvent(new CustomEvent('okaccess:change', {detail: state}));
+        emit('change', key, key === 'text' ? state.text : isOn(key));
+    }
+
+    // What the visitor did, for the host page: {option, value, state}. Never fired for defaults applied at load.
+    function emit(name, option, value) {
+        d.dispatchEvent(new CustomEvent('okaccess:' + name, {detail: {option: option, value: value, state: JSON.parse(JSON.stringify(state))}}));
     }
 
     function reset() {
@@ -77,7 +87,7 @@
         } catch (e) {}
         state = load();
         apply();
-        d.dispatchEvent(new CustomEvent('okaccess:change', {detail: state}));
+        emit('change', 'reset', true);
     }
 
     function isOn(key) {
@@ -105,6 +115,12 @@
             root.style.removeProperty('--okaccess-scale');
         }
         scaleText(scale > 1);
+        var marking = isOn('links') || isOn('cursor');
+        if (marking && d.body) {
+            hoverRules();
+            markClickable(d.body);
+        }
+        watch(marking || scale > 1);
 
         // jQuery animations are JS-driven: CSS cannot stop them.
         if (w.jQuery && w.jQuery.fx && (state.motion || fxOff)) {
@@ -171,7 +187,10 @@
         };
         var icons = ':not(i):not([class*="fa-"]):not([class^="icon-"]):not([class*=" icon-"])' +
                 (cfg.icons ? ':not(' + cfg.icons + ')' : '');
-        var media = 'img,video,picture,canvas,iframe,[style*="background-image"]' + (cfg.media ? ',' + cfg.media : '');
+        // Only video and map frames are turned back: a payment form or a document in a frame is often
+        // transparent, and turning it back would leave its dark text on the darkened page.
+        var media = 'img,video,picture,canvas,iframe[src*="youtube"],iframe[src*="youtu.be"],iframe[src*="vimeo"],iframe[src*="/maps"],' +
+                '[style*="background-image"]' + (cfg.media ? ',' + cfg.media : '');
         var clickable = 'a,button,[role=button],[role=link],input[type=submit],input[type=button],summary';
         var selected = '.active,.selected,[aria-selected=true],[aria-pressed=true],[aria-current],[aria-checked=true]';
         var invert = 'filter:invert(1) hue-rotate(180deg)!important';
@@ -184,27 +203,31 @@
                 // WCAG 1.4.12 values
                 on('spacing') + ' body *' + icons + '{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' +
                 on('font') + ' body *' + icons + '{font-family:Verdana,Tahoma,"DejaVu Sans",Arial,sans-serif!important}' +
-                on('links') + ' a{text-decoration:underline!important;text-decoration-thickness:.12em!important}' +
+                // "a *" too: an underline does not reach table-cell or inline-block children by itself.
+                on('links') + ' :is(a:not([' + CLICK + ']),a:not([' + CLICK + ']) *:not(i)){text-decoration:underline!important;text-decoration-thickness:.12em!important}' +
                 // Links are often whole cards or logos: underline them, outline only real buttons.
-                on('links') + ' :is(button,[role=button],input[type=submit],input[type=button]){outline:2px solid currentColor!important;outline-offset:2px!important}' +
+                // Black ring with a white halo: it shows on any background, whatever the element's own colour.
+                on('links') + ' :is(button,[role=button],input[type=submit],input[type=button],[' + CLICK + ']){outline:2px solid #000!important;outline-offset:2px!important;box-shadow:0 0 0 2px #fff!important}' +
                 on('links') + ' :focus-visible{outline:3px solid #000!important;outline-offset:2px!important;box-shadow:0 0 0 6px #ffd400!important}' +
                 // A tiny duration instead of "none": transitionend / animationend listeners still fire.
                 on('motion') + ' *,' + on('motion') + ' *::before,' + on('motion') + ' *::after{animation-duration:.001ms!important;' +
                 'animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}' +
                 on('cursor') + ' *{cursor:' + arrow('000') + ',auto!important}' +
-                on('cursor') + ' :is(' + clickable + ',label,select,[onclick]),' + on('cursor') + ' :is(a,button) *{cursor:' + arrow('ffd400') + ',pointer!important}' +
+                on('cursor') + ' :is(' + clickable + ',label,select,[onclick],[' + CLICK + ']),' + on('cursor') + ' :is(a,button,[' + CLICK + ']) *{cursor:' + arrow('ffd400') + ',pointer!important}' +
                 // A filter on the root element keeps position:fixed descendants anchored to the viewport.
                 on('gray') + '{filter:grayscale(1)!important}' +
                 on('dark') + '{' + invert + ';background-color:#fff}' +
                 on('dark') + ' :is(' + media + '){' + invert + '}' +
                 // Forced colours. Empty elements keep their paint (bars, dots, overlays, swatches).
-                on('contrast') + ' body *:not(img):not(svg):not(svg *):not(video):not(:empty){color:#000!important;background-color:#fff!important;' +
-                'border-color:#000!important;text-shadow:none!important}' +
+                on('contrast') + ' body *:not(img):not(svg):not(svg *):not(video){color:#000!important;text-shadow:none!important}' +
+                on('contrast') + ' body *:not(img):not(svg):not(svg *):not(video):not(:empty),' + on('contrast') + ' body :is(input,select,textarea){' +
+                'background-color:#fff!important;border-color:#000!important}' +
                 on('contrast') + ' body :is(a,a *){color:#0000c8!important;text-decoration:underline!important}' +
                 on('contrast') + ' body :is(button,[role=button],input,select,textarea){border:2px solid #000!important}' +
                 // What is chosen must stay evident once colours are flattened.
-                on('contrast') + ' body :is(' + selected + '),' + on('contrast') + ' body :is(' + selected + ') *:not(:empty){' +
-                'color:#fff!important;background-color:#000!important}';
+                on('contrast') + ' body :is(' + selected + '),' + on('contrast') + ' body :is(' + selected + ') *{color:#fff!important}' +
+                on('contrast') + ' body :is(' + selected + '),' + on('contrast') + ' body :is(' + selected + ') *:not(:empty){background-color:#000!important}' +
+                on('contrast') + ' body :is(' + selected + ') :is(input,select,textarea){color:#000!important}';
         var style = d.createElement('style');
         style.id = 'okaccess-css';
         style.textContent = css;
@@ -226,10 +249,24 @@
         };
         var declaration = function (rule, property) {
             var value = rule.style.getPropertyValue(property);
-            if (!value || (property === 'line-height' && !PX.test(value))) {
+            return value ? property + ':' + scaled(value) + (rule.style.getPropertyPriority(property) ? '!important' : '') + ';' : '';
+        };
+        // The root size is what everything sized by inheritance, rem or % hangs from: a root rule that is
+        // not in px (100%, 62.5%, clamp(), vw) is scaled too, under the same selector so it keeps its rank.
+        var rootSize = function (rule) {
+            var value = rule.style.getPropertyValue('font-size');
+            if (!value || PX.test(value) || !/\d/.test(value)) {
                 return '';
             }
-            return property + ':' + scaled(value) + (rule.style.getPropertyPriority(property) ? '!important' : '') + ';';
+            var selectors = rule.selectorText.split(',').filter(function (selector) {
+                try {
+                    return root.matches(selector);
+                } catch (e) {
+                    return false;
+                }
+            });
+            return selectors.length ? selectors.join(',') + '{font-size:calc((' + value + ')*var(--okaccess-scale,1))' +
+                    (rule.style.getPropertyPriority('font-size') ? '!important' : '') + '}' : '';
         };
         var walk = function (rules) {
             var out = '';
@@ -240,9 +277,11 @@
                         out += walk(rule.styleSheet.cssRules);
                     } catch (e) {}
                 } else if (rule.selectorText && rule.style) {
-                    var declarations = declaration(rule, 'font-size') + declaration(rule, 'line-height');
+                    // Form controls with a fixed height would clip the larger text: their height grows too.
+                    var declarations = declaration(rule, 'font-size') + declaration(rule, 'line-height') +
+                            (CONTROLS.test(rule.selectorText) ? declaration(rule, 'height') : '');
                     if (declarations) {
-                        out += rule.selectorText + '{' + declarations + '}';
+                        out += rule.selectorText + '{' + declarations + '}' + rootSize(rule);
                     }
                 } else if (rule.cssRules && rule.conditionText) {
                     var inner = walk(rule.cssRules);
@@ -270,11 +309,144 @@
             style.textContent = css;
         }
         d.head.appendChild(style); // always last, after stylesheets added later
-        each(d.querySelectorAll('[style*="font-size"]'), function (element) {
+        inlineSizes(d);
+    }
+
+    function inlineSizes(scope) {
+        each(scope.querySelectorAll('[style*="font-size"]'), function (element) {
             if (PX.test(element.style.fontSize)) {
-                element.style.fontSize = scaled(element.style.fontSize);
+                element.style.fontSize = element.style.fontSize.replace(PX, 'calc($1px*var(--okaccess-scale,1))');
             }
         });
+    }
+
+    // Many sites build their buttons out of plain elements: the pointer cursor is the only thing that
+    // says so. The topmost element showing it is marked, so highlight and large cursor reach it too.
+    // Some components show the pointer only on hover (the days of a date picker): at rest nothing says
+    // they are clickable. Those rules are read from the stylesheets: their selector without ":hover" is
+    // what to mark, minus what another hover rule turns back to a plain cursor (disabled days).
+    function hoverRules() {
+        var on = [], off = [];
+        var walk = function (rules) {
+            each(rules, function (rule) {
+                if (rule.styleSheet) {
+                    try {
+                        walk(rule.styleSheet.cssRules);
+                    } catch (e) {}
+                } else if (rule.selectorText && rule.style) {
+                    var cursor = rule.style.cursor;
+                    if (cursor && rule.selectorText.indexOf(':hover') > -1) {
+                        rule.selectorText.split(',').forEach(function (selector) {
+                            if (selector.indexOf(':hover') < 0) {
+                                return;
+                            }
+                            selector = selector.replace(/:hover/g, '').trim();
+                            try {
+                                d.querySelector(selector); // throws on what is left of a broken split
+                                (cursor === 'pointer' ? on : off).push(selector);
+                            } catch (e) {}
+                        });
+                    }
+                } else if (rule.cssRules) {
+                    walk(rule.cssRules);
+                }
+            });
+        };
+        each(d.styleSheets, function (sheet) {
+            try {
+                walk(sheet.cssRules);
+            } catch (e) {}
+        });
+        hoverOn = on.join(',');
+        hoverOff = off.join(',');
+    }
+
+    function markClickable(from) {
+        var attribute = root.getAttribute(ATTR);
+        var ownCursor = isOn('cursor') && attribute !== null;
+        if (ownCursor) {
+            root.removeAttribute(ATTR); // our large cursor would hide the page's own pointer
+        }
+        var walk = function (element, inherited) {
+            if (element === host) {
+                return;
+            }
+            var style = w.getComputedStyle(element);
+            var pointer = style.cursor === 'pointer' || (!!hoverOn && element.matches(hoverOn) && !(hoverOff && element.matches(hoverOff)));
+            // Only a link that is plain text in a sentence is underlined. Any other link (a box, a block,
+            // an icon) is a button to the eye and gets the ring. A link that is just a picture (a logo, a
+            // flag) is often a box of odd shape: there the ring goes on the picture itself.
+            var link = element.closest('a');
+            var drawn = parseFloat(style.borderTopWidth) > 0 || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor);
+            var boxed;
+            if (element === link) {
+                boxed = element.textContent.trim() ? style.display !== 'inline' || drawn : drawn || !element.querySelector(PICTURE);
+            } else {
+                boxed = !!link && element.matches(PICTURE) && !link.textContent.trim();
+            }
+            if (boxed || (pointer && !inherited && !element.matches(NATIVE))) {
+                element.setAttribute(CLICK, '');
+            } else if (element.hasAttribute(CLICK)) {
+                element.removeAttribute(CLICK);
+            }
+            for (var child = element.firstElementChild; child; child = child.nextElementSibling) {
+                walk(child, pointer);
+            }
+        };
+        var parent = from.parentElement;
+        walk(from, !!parent && w.getComputedStyle(parent).cursor === 'pointer');
+        if (ownCursor) {
+            root.setAttribute(ATTR, attribute);
+        }
+    }
+
+    // Content added later (a calendar, a list loaded on demand). Runs only while an option needs it.
+    function watch(active) {
+        if (!active) {
+            if (observer) {
+                observer.disconnect();
+                observer = null;
+            }
+            return;
+        }
+        if (observer || !d.body || !w.MutationObserver) {
+            return;
+        }
+        // Changes are collected and handled together shortly after: pages often add markup first and
+        // set its classes (a disabled day, a sold-out slot) a moment later.
+        var queue = [], timer;
+        var flush = function () {
+            timer = 0;
+            var marking = isOn('links') || isOn('cursor');
+            var scaling = (SCALES[state.text | 0] || 1) > 1;
+            queue.splice(0).forEach(function (element) {
+                if (!element.isConnected) {
+                    return;
+                }
+                if (marking) {
+                    markClickable(element);
+                }
+                if (scaling) {
+                    inlineSizes(element.parentNode || element);
+                }
+            });
+        };
+        var enqueue = function (element) {
+            if (element.nodeType === 1 && element !== host && queue.indexOf(element) < 0) {
+                queue.push(element);
+                timer = timer || setTimeout(flush, 120);
+            }
+        };
+        observer = new MutationObserver(function (records) {
+            records.forEach(function (record) {
+                if (record.type === 'attributes') {
+                    enqueue(record.target);
+                } else {
+                    each(record.addedNodes, enqueue);
+                }
+            });
+        });
+        observer.observe(d.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled', 'aria-disabled']});
     }
 
     function guide(active) {
@@ -362,7 +534,7 @@
         host = node('okaccess-root');
         shadow = host.attachShadow({mode: 'open'});
         shadow.innerHTML = '<div class="w"><style>' +
-                '.w{all:initial;font:400 calc(clamp(15px,4.2vw,17px)*min(var(--okaccess-scale,1),1.3))/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14161a;--a:' + (cfg.accent || '#1a4fd6').replace(/[^#\w(),.% -]/g, '') + '}' +
+                '.w{all:initial;font:400 clamp(15px,4.2vw,17px)/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14161a;--a:' + (cfg.accent || '#1a4fd6').replace(/[^#\w(),.% -]/g, '') + '}' +
                 '*{box-sizing:border-box}' +
                 'button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;margin:0;padding:0}' +
                 ':focus-visible{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 6px #ffd400}' +
@@ -375,7 +547,8 @@
                 '.l.tab svg{width:1.6em;height:1.6em}' +
                 (position[1] === 'right' ? '.l.tab span{right:auto;left:-.15em}' : '') +
                 '.l span{position:absolute;top:-.15em;right:-.15em;width:.9em;height:.9em;border-radius:50%;background:#ffd400;border:2px solid #000}' +
-                '.p{position:fixed;z-index:2147483001;' + position[0] + ':calc(16px + env(safe-area-inset-' + position[0] + ',0px));' + position[1] + ':16px;width:min(24em,calc(100vw - 32px));max-height:min(40em,calc(100vh - 32px));max-height:min(40em,calc(100dvh - 32px));overflow:hidden auto;overscroll-behavior:contain;background:#fff;border-radius:1em;padding:0 1em 1em;box-shadow:0 8px 40px rgba(0,0,0,.4);border:1px solid #c9ced6}' +
+                // The panel follows the chosen text size (up to 130%); the launcher never changes size.
+                '.p{font-size:calc(1em*min(var(--okaccess-scale,1),1.3));position:fixed;z-index:2147483001;' + position[0] + ':calc(16px + env(safe-area-inset-' + position[0] + ',0px));' + position[1] + ':16px;width:min(24em,calc(100vw - 32px));max-height:min(40em,calc(100vh - 32px));max-height:min(40em,calc(100dvh - 32px));overflow:hidden auto;overscroll-behavior:contain;background:#fff;border-radius:1em;padding:0 1em 1em;box-shadow:0 8px 40px rgba(0,0,0,.4);border:1px solid #c9ced6}' +
                 '@media (max-width:560px){.p{left:0;right:0;bottom:0;top:auto;width:auto;max-height:88dvh;border-radius:1em 1em 0 0;padding-bottom:calc(1em + env(safe-area-inset-bottom,0px))}}' +
                 // The way out stays in sight while the options scroll.
                 '.h{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -1em .6em;padding:.8em 1em .6em;background:#fff;border-bottom:1px solid #c9ced6}' +
@@ -497,11 +670,15 @@
         if (!host) {
             return;
         }
+        var wasOpen = panel && !panel.hidden;
         if (!panel) {
             buildPanel();
         }
         returnFocus = opener && opener.focus ? opener : launcher;
         panel.hidden = false;
+        if (!wasOpen) {
+            emit('open');
+        }
         launcher.setAttribute('aria-expanded', 'true');
         panel.querySelector('.x').focus();
     }

@@ -1,6 +1,6 @@
 # okAccess
 
-A small accessibility panel for any website. One JavaScript file, about 9 KB gzipped, that you host
+A small accessibility panel for any website. One JavaScript file, about 11 KB gzipped, that you host
 yourself. No tracking, no account, no licence key, no external requests, free under the MIT licence.
 
 Visitors open it from a small button or tab and adjust the page to their needs: larger text, more
@@ -13,7 +13,7 @@ It comes in two forms:
 
 ## Why okAccess
 
-- **Tiny.** One request, about 9 KB gzipped (28 KB uncompressed). No fonts, no images, no CSS file:
+- **Tiny.** One request, about 11 KB gzipped (37 KB uncompressed). No fonts, no images, no CSS file:
   icons are inline, and the panel is built only when someone opens it.
 - **No tracking, no third party.** The file is served from your own site and never contacts any other
   server. No cookies, no analytics, no telemetry. Preferences stay in the visitor's browser
@@ -23,7 +23,7 @@ It comes in two forms:
 - **Free.** MIT licence, for personal and commercial sites.
 - **Stays out of your page's way.** The panel lives in a Shadow DOM, so your CSS does not break it and
   its CSS does not touch your layout. Adjustments are plain CSS switched on from one attribute on
-  `<html>`: no per-element scripting, no observers, and content loaded later is covered automatically.
+  `<html>`, so content loaded later is covered too. Nothing runs while no option is on.
 - **Remembers.** Choices persist from page to page and are re-applied as soon as the script runs.
 - **Usable by the people it is for.** The panel works with the keyboard (Tab, Enter, Space, Escape),
   moves and returns focus correctly, and exposes its state to assistive technology.
@@ -46,13 +46,13 @@ that is being built properly, not a substitute for doing so.
 
 | Option | What it does |
 |---|---|
-| Text size | Six steps from 100% to 200%. Works on sites sized in `px` too, not only `rem`. |
+| Text size | Six steps from 100% to 200%. Works on sites sized in `px` too, not only `rem`; form fields grow with their text. The launcher keeps its size. |
 | Text spacing | Line height 1.5, letter spacing 0.12em, word spacing 0.16em (the WCAG 1.4.12 values). |
 | More readable font | Switches text to a plain system sans-serif (no font download). Icon fonts are left alone. |
 | High contrast | Black text on white, underlined blue links, visible borders on controls. Selected items are inverted so they stay evident. |
 | Dark theme | Inverts the page colours; photos and videos keep their real colours. |
 | Greyscale | Removes colour from the whole page. |
-| Highlight links and buttons | Underlines links, outlines buttons, and shows a strong focus ring for keyboard users. |
+| Highlight links and buttons | Underlines text links and draws a ring around everything else that can be clicked: buttons, links shaped as boxes, logos and icons, and plain elements the page turns into controls (calendar days, time slots, cards), including those added later. Disabled items are left alone. Adds a strong focus ring for keyboard users. |
 | Stop animations | Stops CSS animations and transitions, jQuery animations, autoplaying videos and Lottie players. |
 | Large cursor | A large, high-contrast mouse pointer. Shown only on devices with a mouse. |
 | Reading guide | A horizontal bar that follows the pointer. Shown only on devices with a mouse. |
@@ -145,12 +145,31 @@ okAccess.reset();
 okAccess.state;               // e.g. { text: 2, color: 'contrast', motion: 1 }
 
 document.addEventListener('okaccess:change', function (event) {
-  console.log(event.detail);  // the new state
+  console.log(event.detail);  // { option: 'contrast', value: true, state: { … } }
 });
 ```
 
 Option names for `set`: `text`, `spacing`, `font`, `contrast`, `dark`, `gray`, `links`, `motion`,
 `cursor`, `guide`. `contrast`, `dark` and `gray` exclude one another.
+
+### Measuring use, on your own terms
+
+okAccess sends nothing anywhere. If you want to know whether your visitors use it, it tells **your page**
+and you decide what to do with that:
+
+| Event (on `document`) | When | `event.detail` |
+|---|---|---|
+| `okaccess:open` | the panel is opened | `{ state }` |
+| `okaccess:change` | the visitor changes an option, or resets | `{ option, value, state }` — `option` is one of the names above or `reset`; `value` is `true`/`false`, or `0`–`5` for `text` |
+
+```js
+document.addEventListener('okaccess:change', function (event) {
+  myAnalytics.track('accessibility', event.detail.option + ':' + event.detail.value);
+});
+```
+
+Neither event fires for what is applied automatically at page load (saved choices, the system's
+reduced-motion preference): only for what the visitor does.
 
 ## Install on WordPress
 
@@ -189,6 +208,10 @@ To build the zip yourself from this repository: `./utils/pack-wp.sh` (output in 
   inline `background-image` styles keep their real colours. A photo set as a background by a CSS
   *class* is shown as a negative unless you list it in `data-media` (page builders such as Divi and
   Elementor often do this).
+- **Dark theme and embedded frames.** A frame (a payment form, an embedded document) is darkened with
+  the page, so its text stays readable. YouTube, Vimeo and map frames keep their real colours.
+- **Frames from other sites** (payment forms, social login buttons) are separate documents: their text
+  is not enlarged and high contrast does not reach inside them.
 - **Text size and rigid layouts.** okAccess enlarges the text; it cannot enlarge a box with a fixed
   height. If text is clipped at 150–200%, the fix is in the page's CSS.
 - **Stylesheets from other domains** cannot be read by scripts, so font sizes they define in `px` are
