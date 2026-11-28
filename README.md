@@ -50,6 +50,10 @@ budget. Why we think so, and how the panel came about, is told on
 The panel carries one small credit at the bottom, "okAccess · free component", which links to this
 repository. It is the only trace of us on your site: no call home, no counter, nothing to sign up for.
 
+You are free to remove it: the MIT licence lets you change the file as you like. If you want to help
+okAccess grow, leave it as it is. It will always point to this project, and some of the people who
+follow it will be the ones who help us make the panel better.
+
 ## What it is not
 
 okAccess lets visitors adjust how a page looks. It does **not** make a website accessible or compliant
