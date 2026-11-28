@@ -1,4 +1,4 @@
-/*! okAccess 1.0.0 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
+/*! okAccess 1.2.0 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
  * https://github.com/overallmedia/okAccess - MIT License
  *
  * Embed (anywhere, ideally in <head>):
@@ -8,6 +8,7 @@
  *   data-lang       it | en | fr | de | es            (default: <html lang>)
  *   data-position   bottom-left | bottom-right | top-left | top-right   (default: bottom-left)
  *   data-accent     panel accent colour               (default: #1a4fd6)
+ *   data-accent-text  colour of icons and text on the accent, for a light accent   (default: #fff)
  *   data-launcher   "tab" = a small tab flush to the side edge instead of the round button;
  *                   "none" = no launcher: open the panel from any [data-okaccess-open] element
  *   data-icons      extra selector of icon-font elements that must keep their font and spacing
@@ -476,19 +477,19 @@
     var TEXTS = {
         it: ['Accessibilità', 'Apri le opzioni di accessibilità', 'Chiudi', 'Dimensione del testo', 'Riduci il testo', 'Ingrandisci il testo',
             'Spaziatura del testo', 'Carattere più leggibile', 'Alto contrasto', 'Tema scuro', 'Scala di grigi',
-            'Evidenzia link e pulsanti', 'Ferma le animazioni', 'Cursore grande', 'Guida di lettura', 'Ripristina'],
+            'Evidenzia link e pulsanti', 'Ferma le animazioni', 'Cursore grande', 'Guida di lettura', 'Ripristina', 'componente gratuito'],
         en: ['Accessibility', 'Open accessibility options', 'Close', 'Text size', 'Smaller text', 'Larger text',
             'Text spacing', 'More readable font', 'High contrast', 'Dark theme', 'Greyscale',
-            'Highlight links and buttons', 'Stop animations', 'Large cursor', 'Reading guide', 'Reset'],
+            'Highlight links and buttons', 'Stop animations', 'Large cursor', 'Reading guide', 'Reset', 'free component'],
         fr: ['Accessibilité', 'Ouvrir les options d’accessibilité', 'Fermer', 'Taille du texte', 'Réduire le texte', 'Agrandir le texte',
             'Espacement du texte', 'Police plus lisible', 'Contraste élevé', 'Thème sombre', 'Niveaux de gris',
-            'Surligner liens et boutons', 'Arrêter les animations', 'Grand curseur', 'Guide de lecture', 'Réinitialiser'],
+            'Surligner liens et boutons', 'Arrêter les animations', 'Grand curseur', 'Guide de lecture', 'Réinitialiser', 'composant gratuit'],
         de: ['Barrierefreiheit', 'Optionen für Barrierefreiheit öffnen', 'Schließen', 'Textgröße', 'Text verkleinern', 'Text vergrößern',
             'Textabstand', 'Besser lesbare Schrift', 'Hoher Kontrast', 'Dunkles Design', 'Graustufen',
-            'Links und Schaltflächen hervorheben', 'Animationen stoppen', 'Großer Mauszeiger', 'Lesehilfe', 'Zurücksetzen'],
+            'Links und Schaltflächen hervorheben', 'Animationen stoppen', 'Großer Mauszeiger', 'Lesehilfe', 'Zurücksetzen', 'kostenlose Komponente'],
         es: ['Accesibilidad', 'Abrir las opciones de accesibilidad', 'Cerrar', 'Tamaño del texto', 'Reducir el texto', 'Ampliar el texto',
             'Espaciado del texto', 'Fuente más legible', 'Alto contraste', 'Tema oscuro', 'Escala de grises',
-            'Resaltar enlaces y botones', 'Detener las animaciones', 'Cursor grande', 'Guía de lectura', 'Restablecer']
+            'Resaltar enlaces y botones', 'Detener las animaciones', 'Cursor grande', 'Guía de lectura', 'Restablecer', 'componente gratuito']
     };
     var T = TEXTS[(cfg.lang || root.lang || 'en').slice(0, 2).toLowerCase()] || TEXTS.en;
 
@@ -534,12 +535,12 @@
         host = node('okaccess-root');
         shadow = host.attachShadow({mode: 'open'});
         shadow.innerHTML = '<div class="w"><style>' +
-                '.w{all:initial;font:400 clamp(15px,4.2vw,17px)/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14161a;--a:' + (cfg.accent || '#1a4fd6').replace(/[^#\w(),.% -]/g, '') + '}' +
+                '.w{all:initial;font:400 clamp(15px,4.2vw,17px)/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14161a;--a:' + (cfg.accent || '#1a4fd6').replace(/[^#\w(),.% -]/g, '') + ';--i:' + (cfg.accentText || '#fff').replace(/[^#\w(),.% -]/g, '') + '}' +
                 '*{box-sizing:border-box}' +
                 'button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;margin:0;padding:0}' +
                 ':focus-visible{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 6px #ffd400}' +
                 '[hidden]{display:none!important}' +
-                '.l{position:fixed;z-index:2147483000;' + corner + 'width:3em;height:3em;min-width:44px;min-height:44px;border-radius:50%;background:var(--a);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}' +
+                '.l{position:fixed;z-index:2147483000;' + corner + 'width:3em;height:3em;min-width:44px;min-height:44px;border-radius:50%;background:var(--a);color:var(--i);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}' +
                 '.l svg{width:1.9em;height:1.9em}' +
                 // Tab: flush to the side edge, rounded on the inner side only.
                 '.l.tab{' + position[1] + ':0;' + position[0] + ':calc(var(--okaccess-y,50px) + env(safe-area-inset-' + position[0] + ',0px));width:2.5em;height:2.75em;min-width:40px;' +
@@ -562,9 +563,14 @@
                 '.g{display:grid;grid-template-columns:1fr 1fr;gap:.6em}' +
                 '.t{display:flex;flex-direction:column;align-items:flex-start;gap:.4em;min-height:4.8em;padding:.7em 2em .7em .7em;border:2px solid #c9ced6;border-radius:.75em;text-align:left;position:relative;line-height:1.25}' +
                 '.t svg{width:1.5em;height:1.5em;flex:none}' +
-                '.t[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#fff}' +
+                '.t[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--i)}' +
                 '.t[aria-pressed=true]::after{content:"\\2713";position:absolute;top:.55em;right:.7em;font-weight:700}' +
                 '.r{margin-top:.6em;width:100%;min-height:2.75em;padding:.6em;border-radius:.75em;background:#eef1f5;font-weight:600}' +
+                // The credit sits on the white panel, so it never depends on the accent colour.
+                '.c{display:flex;align-items:center;justify-content:center;gap:.5em;margin:.4em 0 -.5em;min-height:2.75em;font-size:.8em;color:#4a5160;text-decoration:none;border-radius:.75em}' +
+                '.c svg{width:1.95em;height:1.2em;flex:none}' +
+                '.c b{color:#14161a}' +
+                '.c:hover span{text-decoration:underline}' +
                 '.gd{position:fixed;left:0;right:0;top:-9em;height:.7em;margin-top:.9em;background:rgba(255,212,0,.6);border-top:2px solid #000;border-bottom:2px solid #000;pointer-events:none;z-index:2147483002}' +
                 '</style></div>';
         var wrap = shadow.firstChild;
@@ -612,7 +618,11 @@
                     var pointerOnly = (tile[0] === 'cursor' || tile[0] === 'guide') && !finePointer;
                     return pointerOnly ? '' : '<button type="button" class="t" data-key="' + tile[0] + '">' + icon(tile[2]) + '<span>' + T[tile[1]] + '</span></button>';
                 }).join('') + '</div>' +
-                '<button type="button" class="r">' + T[15] + '</button>');
+                '<button type="button" class="r">' + T[15] + '</button>' +
+                '<a class="c" href="https://github.com/overallmedia/okAccess" target="_blank" rel="noopener">' +
+                '<svg viewBox="0 0 176 108" aria-hidden="true"><path fill="#00c3b2" d="M115 24L134 1C135 0 135 0 136 0H173C174 0 175 1 176 2C176 3 176 4 175 4L135 54L175 104C176 105 176 106 176 107C175 108 174 108 173 108H135L108 75V108H86C87 107 88 106 89 105C106 88 108 56 108 33L115 24Z"/>' +
+                '<path fill="#ee4564" d="M108 9C108 6 108 5 108 3C108 2 107 0 105 0C104 0 102 0 100 0C95 0 91 0 85 0C71 0 58 1 48 3C34 6 23 12 15 19C-5 39-5 72 15 93C25 103 38 108 52 108C66 108 79 103 89 93C110 73 109 31 108 9ZM65 69C62 72 57 74 52 74C47 74 43 72 40 69C32 62 32 50 40 43C43 40 47 38 52 38C57 38 62 40 65 43C69 47 70 51 70 56C70 61 69 65 65 69Z"/></svg>' +
+                '<span><b>okAccess</b> · ' + T[16] + '</span></a>');
         panel.addEventListener('click', function (event) {
             var button = event.target.closest('button');
             if (!button) {
@@ -632,7 +642,7 @@
             if (event.key !== 'Tab') {
                 return;
             }
-            var buttons = panel.querySelectorAll('button:not(:disabled)');
+            var buttons = panel.querySelectorAll('button:not(:disabled),a');
             var first = buttons[0], last = buttons[buttons.length - 1];
             if (event.shiftKey && shadow.activeElement === first) {
                 event.preventDefault();

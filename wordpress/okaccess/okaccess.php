@@ -3,7 +3,7 @@
  * Plugin Name: okAccess
  * Plugin URI: https://github.com/overallmedia/okAccess
  * Description: Accessibility preferences panel (text size, spacing, contrast, dark theme, motion…). One local file, no tracking, no external calls.
- * Version: 1.0.0
+ * Version: 1.2.0
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Overall
@@ -15,6 +15,7 @@
  *   define('OKACCESS_LAUNCHER', 'tab');           // tab | round | none
  *   define('OKACCESS_POSITION', 'bottom-left');   // bottom-left | bottom-right | top-left | top-right
  *   define('OKACCESS_ACCENT', '#1a4fd6');
+ *   define('OKACCESS_ACCENT_TEXT', '#fff');       // icons and text on the accent: a dark colour for a light accent
  *   define('OKACCESS_MEDIA', '.hero, .et_pb_section'); // elements showing photos as CSS backgrounds
  */
 
@@ -34,6 +35,7 @@ add_action('wp_head', static function (): void {
         'launcher' => defined('OKACCESS_LAUNCHER') ? OKACCESS_LAUNCHER : 'tab',
         'position' => defined('OKACCESS_POSITION') ? OKACCESS_POSITION : 'bottom-left',
         'accent' => defined('OKACCESS_ACCENT') ? OKACCESS_ACCENT : '',
+        'accent-text' => defined('OKACCESS_ACCENT_TEXT') ? OKACCESS_ACCENT_TEXT : '',
         'media' => defined('OKACCESS_MEDIA') ? OKACCESS_MEDIA : '',
         'icons' => defined('OKACCESS_ICONS') ? OKACCESS_ICONS : '',
     ]);

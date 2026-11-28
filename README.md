@@ -1,7 +1,10 @@
+<p><img src="brand/okaccess_landscape_logotype_plain.svg" alt="" width="280"></p>
+
 # okAccess
 
-A small accessibility panel for any website. One JavaScript file, about 11 KB gzipped, that you host
-yourself. No tracking, no account, no licence key, no external requests, free under the MIT licence.
+A small accessibility panel for any website, made and maintained by **[overall.it](https://www.overall.it)**.
+One JavaScript file, about 12 KB gzipped, that you host yourself. No tracking, no account, no licence
+key, no external requests, free under the MIT licence.
 
 Visitors open it from a small button or tab and adjust the page to their needs: larger text, more
 spacing, high contrast, a dark theme, no animations. Their choices are remembered on their device.
@@ -13,7 +16,7 @@ It comes in two forms:
 
 ## Why okAccess
 
-- **Tiny.** One request, about 11 KB gzipped (37 KB uncompressed). No fonts, no images, no CSS file:
+- **Tiny.** One request, about 12 KB gzipped (38 KB uncompressed). No fonts, no images, no CSS file:
   icons are inline, and the panel is built only when someone opens it.
 - **No tracking, no third party.** The file is served from your own site and never contacts any other
   server. No cookies, no analytics, no telemetry. Preferences stay in the visitor's browser
@@ -30,6 +33,22 @@ It comes in two forms:
 - **Respects the system.** If the visitor's device asks for reduced motion, animations are stopped by
   default.
 - **Five languages** built in: Italian, English, French, German, Spanish.
+
+## Who makes it
+
+okAccess is developed and maintained by **[Overall](https://www.overall.it)**, an Italian software
+company: bespoke software and systems integration, and, through Overall Media, the okTicket ticketing
+platform and the websites we build.
+
+We wrote okAccess for our own sites and for those of our clients, and it runs there in production. That
+is also how it is maintained: what we fix or improve for those sites lands in this repository.
+
+We give it away because making a page easier to read should not depend on a legal obligation or on a
+budget. Why we think so, and how the panel came about, is told on
+[Overall Lab](https://overall.it/lab/okaccess/).
+
+The panel carries one small credit at the bottom, "okAccess · free component", which links to this
+repository. It is the only trace of us on your site: no call home, no counter, nothing to sign up for.
 
 ## What it is not
 
@@ -72,7 +91,7 @@ That is all. A round button appears in the bottom-left corner.
 The script is `async`: it never delays the rendering of your page.
 
 > **Prefer no upload at all?** Once you trust a released version you can load it from jsDelivr:
-> `https://cdn.jsdelivr.net/gh/overallmedia/okAccess@1.0.0/okaccess.js`. Bear in mind that this makes
+> `https://cdn.jsdelivr.net/gh/overallmedia/okAccess@1.2.0/okaccess.js`. Bear in mind that this makes
 > your pages contact a third-party server, which hosting the file yourself avoids.
 
 ### Options
@@ -85,6 +104,7 @@ Options are `data-` attributes on the script tag. All are optional.
 | `data-position` | `bottom-left` · `bottom-right` · `top-left` · `top-right` | `bottom-left` |
 | `data-lang` | `it` · `en` · `fr` · `de` · `es` | the page's `<html lang>`, else English |
 | `data-accent` | any CSS colour, e.g. `#0a7d5a` | `#1a4fd6` |
+| `data-accent-text` | the colour of icons and text shown on the accent. Set a dark one when the accent is light, e.g. `#1a1a1d` on a yellow | `#fff` |
 | `data-media` | a CSS selector for elements that show photos as CSS backgrounds, so the dark theme keeps them true | — |
 | `data-icons` | a CSS selector for icon-font elements that must keep their font and spacing (Font Awesome is already recognised) | — |
 | `data-storage` | the `localStorage` key | `okaccess` |
@@ -185,6 +205,7 @@ To change the defaults, add any of these lines to `wp-config.php`:
 define('OKACCESS_LAUNCHER', 'round');          // tab (default) | round | none
 define('OKACCESS_POSITION', 'bottom-right');   // bottom-left (default) | bottom-right | top-left | top-right
 define('OKACCESS_ACCENT', '#0a7d5a');
+define('OKACCESS_ACCENT_TEXT', '#fff');         // a dark colour when the accent is light
 define('OKACCESS_MEDIA', '.hero, .cover');     // photos set as CSS backgrounds (see "Good to know")
 ```
 
@@ -237,4 +258,4 @@ Please keep the spirit: one file, no dependencies, no network calls, presentatio
 
 ## Licence
 
-[MIT](LICENSE) © Overall — made by [Overall](https://www.overall.it).
+[MIT](LICENSE) © [Overall](https://www.overall.it).
