@@ -253,7 +253,7 @@ To build the zip yourself from this repository: `./utils/pack-wp.sh` (output in 
 - **Text size and rigid layouts.** okAccess enlarges the text; it cannot enlarge a box with a fixed
   height. If text is clipped at 150–200%, the fix is in the page's CSS.
 - **Fixed headers.** A header pinned to the top of the screen is kept in one piece: if larger text
-  would push its menu onto a second row or over the logo, the text of that bar grows less than the
+  would push its menu onto a second row, over the logo or off the screen, the text of that bar grows less than the
   rest of the page (and keeps its own spacing and a narrower font with those two options). The bars
   are stacked again and the page is pushed down by what they have grown.
 - **Stylesheets from other domains** cannot be read by scripts, so font sizes they define in `px` are

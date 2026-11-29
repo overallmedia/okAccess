@@ -1,4 +1,4 @@
-/*! okAccess 1.3.0 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
+/*! okAccess 1.3.1 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
  * https://github.com/overallmedia/okAccess - MIT License
  *
  * Embed (anywhere, ideally in <head>):
@@ -240,6 +240,8 @@
                 on('dark') + '{' + invert + ';background-color:#fff}' +
                 on('dark') + ' :is(' + media + ',[' + KEEP + ']){' + invert + '}' +
                 on('dark') + ' [' + KEEP + '] :is(' + media + '){filter:none!important}' +
+                // <picture> is turned back as a whole: turning its <img> back too would show a negative.
+                on('dark') + ' picture img:not(#_){filter:none!important}' +
                 on('dark') + ' img[' + PLATE + ']{background-color:#fff!important;box-shadow:0 0 0 .35em #fff!important;border-radius:.2em}' +
                 // Forced colours. Empty elements keep their paint (bars, dots, overlays, swatches).
                 on('contrast') + ' body *:not(img):not(svg):not(svg *):not(video){color:#000!important;text-shadow:none!important}' +
@@ -542,7 +544,7 @@
             }
             var box = element.getBoundingClientRect(), top = box.top + (flow ? w.scrollY : 0);
             if (box.width >= width * .9 && box.height > 0 && box.height < height * .5 && top > -2 && top < height * .3) {
-                out.push({element: element, flow: flow, top: box.top, height: box.height, rows: barRows(element),
+                out.push({element: element, flow: flow, top: box.top, height: box.height, rows: barRows(element), inlineZoom: element.style.zoom,
                     inlineTop: element.style.getPropertyValue('top'), inlineTopPriority: element.style.getPropertyPriority('top')});
             }
         });
@@ -551,7 +553,8 @@
         });
     }
 
-    // On how many rows the links of a bar sit, plus one for each link that runs over a picture (the logo).
+    // On how many rows the links of a bar sit, plus one for each link that runs over a picture (the logo)
+    // or off the right edge of the screen.
     function barRows(bar) {
         var centres = [], crossed = 0;
         var pictures = [].map.call(bar.querySelectorAll('img'), function (picture) {
@@ -563,6 +566,9 @@
                 return;
             }
             centres.push(box.top + box.height / 2);
+            if (box.right > root.clientWidth + 2) {
+                crossed++; // a menu that does not wrap runs off the screen instead
+            }
             pictures.forEach(function (picture) {
                 var other = picture[1];
                 if (other.width && !element.contains(picture[0]) && box.left < other.right - 2 && box.right > other.left + 2 &&
@@ -587,6 +593,7 @@
         }
         bars.forEach(function (bar) {
             bar.element.style.removeProperty('--okaccess-scale');
+            bar.element.style.zoom = bar.inlineZoom;
             bar.element.removeAttribute(TIGHT);
             if (!bar.flow) {
                 bar.element.style.setProperty('top', bar.inlineTop, bar.inlineTopPriority);
@@ -622,6 +629,15 @@
             var step = SCALES.indexOf(scale);
             while (step > 0 && barRows(bar.element) > bar.rows) {
                 bar.element.style.setProperty('--okaccess-scale', SCALES[--step]);
+            }
+            // Sizes that hang from the root (rem) do not follow the bar's own step: the whole bar is
+            // zoomed back to the largest step that fits.
+            if (scale > 1 && barRows(bar.element) > bar.rows) {
+                bar.element.style.removeProperty('--okaccess-scale');
+                step = SCALES.indexOf(scale);
+                while (step > 0 && barRows(bar.element) > bar.rows) {
+                    bar.element.style.zoom = SCALES[--step] / scale;
+                }
             }
             // Still wrapping at the usual size: wider spacing and the wider font are given up in this bar.
             if ((isOn('spacing') || isOn('font')) && barRows(bar.element) > bar.rows) {
