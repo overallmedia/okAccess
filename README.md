@@ -3,7 +3,7 @@
 # okAccess
 
 A small accessibility panel for any website, made and maintained by **[overall.it](https://www.overall.it)**.
-One JavaScript file, about 12 KB gzipped, that you host yourself. No tracking, no account, no licence
+One JavaScript file, about 17 KB gzipped, that you host yourself. No tracking, no account, no licence
 key, no external requests, free under the MIT licence.
 
 Visitors open it from a small button or tab and adjust the page to their needs: larger text, more
@@ -16,7 +16,7 @@ It comes in two forms:
 
 ## Why okAccess
 
-- **Tiny.** One request, about 12 KB gzipped (38 KB uncompressed). No fonts, no images, no CSS file:
+- **Tiny.** One request, about 17 KB gzipped (58 KB uncompressed). No fonts, no images, no CSS file:
   icons are inline, and the panel is built only when someone opens it.
 - **No tracking, no third party.** The file is served from your own site and never contacts any other
   server. No cookies, no analytics, no telemetry. Preferences stay in the visitor's browser
@@ -72,13 +72,17 @@ that is being built properly, not a substitute for doing so.
 | Text size | Six steps from 100% to 200%. Works on sites sized in `px` too, not only `rem`; form fields grow with their text. The launcher keeps its size. |
 | Text spacing | Line height 1.5, letter spacing 0.12em, word spacing 0.16em (the WCAG 1.4.12 values). |
 | More readable font | Switches text to a plain system sans-serif (no font download). Icon fonts are left alone. |
+| Align text left | Turns justified and centred text into left-aligned text, easier to follow line after line. |
 | High contrast | Black text on white, underlined blue links, visible borders on controls. Selected items are inverted so they stay evident. |
-| Dark theme | Inverts the page colours; photos and videos keep their real colours. |
+| Dark theme | Inverts the light parts of the page; photos, videos and blocks that are already dark keep their real colours. |
 | Greyscale | Removes colour from the whole page. |
 | Highlight links and buttons | Underlines text links and draws a ring around everything else that can be clicked: buttons, links shaped as boxes, logos and icons, and plain elements the page turns into controls (calendar days, time slots, cards), including those added later. Disabled items are left alone. Adds a strong focus ring for keyboard users. |
+| Highlight headings | Draws a frame around every heading, so the structure of the page shows at a glance. |
 | Stop animations | Stops CSS animations and transitions, jQuery animations, autoplaying videos and Lottie players. |
+| Mute sounds | Silences the audio and video players of the page, including those that start later. Players inside an embedded frame (a video from another site) are out of reach. |
 | Large cursor | A large, high-contrast mouse pointer. Shown only on devices with a mouse. |
 | Reading guide | A horizontal bar that follows the pointer. Shown only on devices with a mouse. |
+| Reading mask | Dims the page except a band around the pointer. Shown only on devices with a mouse. |
 | Reset | Puts everything back as it was. |
 
 ## Install on any site
@@ -105,7 +109,7 @@ Options are `data-` attributes on the script tag. All are optional.
 | Attribute | Values | Default |
 |---|---|---|
 | `data-launcher` | `tab` (a small tab flush to the side of the screen) · `none` (no button: [use your own](#open-it-from-your-own-button)) | a round floating button |
-| `data-position` | `bottom-left` · `bottom-right` · `top-left` · `top-right` | `bottom-left` |
+| `data-position` | `bottom-left` · `bottom-right` · `top-left` · `top-right` · `footer-left` · `footer-right` (a tab flush to the bottom edge of the screen, whatever `data-launcher` says) | `bottom-left` |
 | `data-lang` | `it` · `en` · `fr` · `de` · `es` | the page's `<html lang>`, else English |
 | `data-accent` | any CSS colour, e.g. `#0a7d5a` | `#1a4fd6` |
 | `data-accent-text` | the colour of icons and text shown on the accent. Set a dark one when the accent is light, e.g. `#1a1a1d` on a yellow | `#fff` |
@@ -130,8 +134,8 @@ launcher from there. They move only the launcher: the panel always opens in the 
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `--okaccess-y` | distance from the bottom edge (or from the top edge with a `top-…` position) | `16px` for the button, `50px` for the tab |
-| `--okaccess-x` | distance from the side edge. Round button only: the tab is always flush to the edge | `16px` |
+| `--okaccess-y` | distance from the bottom edge (or from the top edge with a `top-…` position). No effect on a footer tab, always flush to the bottom edge | `16px` for the button, `50px` for the tab |
+| `--okaccess-x` | distance from the side edge. Round button and footer tab: the side tab is always flush to the edge | `16px` for the button, `50px` for the footer tab |
 
 ```css
 /* Raise the launcher, e.g. above a cookie banner or a chat bubble */
@@ -201,13 +205,17 @@ reduced-motion preference): only for what the visitor does.
 2. In WordPress go to **Plugins → Add New → Upload Plugin**, choose the zip, then **Activate**.
 
 A tab appears in the bottom-left corner of every page, in the page's language (it follows Polylang
-and WPML). The plugin has no settings page and stores nothing in your database.
+and WPML). In **Settings → okAccess** you choose its position (the four corners, or a tab on the bottom
+edge of the screen: footer left, footer right) and its colour; icons and text on the colour turn dark
+by themselves when it is a light one. Those two choices are all the plugin stores in your database, and
+they are removed when you delete the plugin.
 
-To change the defaults, add any of these lines to `wp-config.php`:
+To change the other defaults, add any of these lines to `wp-config.php` (a position or a colour set
+here wins over the settings page):
 
 ```php
 define('OKACCESS_LAUNCHER', 'round');          // tab (default) | round | none
-define('OKACCESS_POSITION', 'bottom-right');   // bottom-left (default) | bottom-right | top-left | top-right
+define('OKACCESS_POSITION', 'bottom-right');   // bottom-left (default) | bottom-right | top-left | top-right | footer-left | footer-right
 define('OKACCESS_ACCENT', '#0a7d5a');
 define('OKACCESS_ACCENT_TEXT', '#fff');         // a dark colour when the accent is light
 define('OKACCESS_MEDIA', '.hero, .cover');     // photos set as CSS backgrounds (see "Good to know")
@@ -229,16 +237,25 @@ To build the zip yourself from this repository: `./utils/pack-wp.sh` (output in 
 
 ## Good to know
 
+- **Dark theme and what is already dark.** A block with a dark background of its own (a coloured
+  band, a dark gradient, a footer, a filled button) keeps its look instead of coming out pale; only
+  the light parts of the page are darkened. A logo drawn in dark ink on a transparent ground would
+  vanish there, so it gets a white plate (only for images served from the page's own domain).
 - **Dark theme and background photos.** Images in `<img>`, `<video>`, `<picture>`, `<canvas>` and
-  inline `background-image` styles keep their real colours. A photo set as a background by a CSS
-  *class* is shown as a negative unless you list it in `data-media` (page builders such as Divi and
-  Elementor often do this).
+  inline `background-image` styles keep their real colours. So does a large photo set as a `cover` or
+  `contain` background by a CSS *class* (page builders such as Divi and Elementor do this), together
+  with the text written over it. For any other background picture shown as a negative, list its
+  element in `data-media`.
 - **Dark theme and embedded frames.** A frame (a payment form, an embedded document) is darkened with
   the page, so its text stays readable. YouTube, Vimeo and map frames keep their real colours.
 - **Frames from other sites** (payment forms, social login buttons) are separate documents: their text
   is not enlarged and high contrast does not reach inside them.
 - **Text size and rigid layouts.** okAccess enlarges the text; it cannot enlarge a box with a fixed
   height. If text is clipped at 150–200%, the fix is in the page's CSS.
+- **Fixed headers.** A header pinned to the top of the screen is kept in one piece: if larger text
+  would push its menu onto a second row or over the logo, the text of that bar grows less than the
+  rest of the page (and keeps its own spacing and a narrower font with those two options). The bars
+  are stacked again and the page is pushed down by what they have grown.
 - **Stylesheets from other domains** cannot be read by scripts, so font sizes they define in `px` are
   not enlarged.
 - **Animated GIFs** are not stopped.
