@@ -3,7 +3,7 @@
  * Plugin Name: okAccess
  * Plugin URI: https://github.com/overallmedia/okAccess
  * Description: Accessibility preferences panel (text size, spacing, contrast, dark theme, motion…). One local file, no tracking, no external calls.
- * Version: 1.3.1
+ * Version: 1.3.2
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Overall

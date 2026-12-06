@@ -78,7 +78,7 @@ that is being built properly, not a substitute for doing so.
 | Greyscale | Removes colour from the whole page. |
 | Highlight links and buttons | Underlines text links and draws a ring around everything else that can be clicked: buttons, links shaped as boxes, logos and icons, and plain elements the page turns into controls (calendar days, time slots, cards), including those added later. Disabled items are left alone. Adds a strong focus ring for keyboard users. |
 | Highlight headings | Draws a frame around every heading, so the structure of the page shows at a glance. |
-| Stop animations | Stops CSS animations and transitions, jQuery animations, autoplaying videos and Lottie players. |
+| Stop animations | Stops CSS animations and transitions, jQuery animations, autoplaying videos, Lottie players and the animations inside inline SVGs (SMIL). An animation drawn by the page's own script can follow the same switch: see [Animations drawn by your own scripts](#animations-drawn-by-your-own-scripts). |
 | Mute sounds | Silences the audio and video players of the page, including those that start later. Players inside an embedded frame (a video from another site) are out of reach. |
 | Large cursor | A large, high-contrast mouse pointer. Shown only on devices with a mouse. |
 | Reading guide | A horizontal bar that follows the pointer. Shown only on devices with a mouse. |
@@ -199,6 +199,39 @@ document.addEventListener('okaccess:change', function (event) {
 Neither event fires for what is applied automatically at page load (saved choices, the system's
 reduced-motion preference): only for what the visitor does.
 
+### Animations drawn by your own scripts
+
+No widget can stop an animation that a script of the page draws by itself: a `<canvas>` fed by
+`requestAnimationFrame`, a slideshow on a timer, a smooth scroll asked for in JavaScript. The page can
+follow the switch instead. okAccess writes the active options on the `<html>` element as words in the
+`data-okaccess` attribute, also when they come from a saved choice or from the system's reduced-motion
+preference, so the attribute is the one thing to read and to watch:
+
+```js
+var root = document.documentElement;
+
+function motionStopped() {
+  return (root.getAttribute('data-okaccess') || '').split(' ').indexOf('motion') > -1;
+}
+
+function follow() {
+  if (motionStopped()) {
+    myAnimation.stop();       // draw one still frame, clear the timer
+  } else {
+    myAnimation.start();
+  }
+}
+
+new MutationObserver(follow).observe(root, { attributes: true, attributeFilter: ['data-okaccess'] });
+follow();
+```
+
+For something that happens on a click, reading it at that moment is enough:
+
+```js
+window.scrollTo({ top: 0, behavior: motionStopped() ? 'auto' : 'smooth' });
+```
+
 ## Install on WordPress
 
 1. Download `okaccess-wp.zip` from the [latest release](https://github.com/overallmedia/okAccess/releases/latest).
@@ -258,7 +291,8 @@ To build the zip yourself from this repository: `./utils/pack-wp.sh` (output in 
   are stacked again and the page is pushed down by what they have grown.
 - **Stylesheets from other domains** cannot be read by scripts, so font sizes they define in `px` are
   not enlarged.
-- **Animated GIFs** are not stopped.
+- **Animated GIFs** are not stopped. Nor are SVG animations inside a file shown through `<img>` or
+  `<object>`: only those of an SVG written in the page.
 - **Storage and consent.** okAccess stores one small `localStorage` entry holding the visitor's own
   choices, written only when they change an option. It sets no cookies. Storage that is strictly
   needed for a feature the visitor asked for is generally exempt from cookie-consent rules; check your

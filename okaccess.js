@@ -1,4 +1,4 @@
-/*! okAccess 1.3.1 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
+/*! okAccess 1.3.2 - self-hosted accessibility preferences panel. No dependencies, one file, no network calls.
  * https://github.com/overallmedia/okAccess - MIT License
  *
  * Embed (anywhere, ideally in <head>):
@@ -146,6 +146,7 @@
         }
         lottieTries = 10;
         lottie();
+        smil();
 
         each(d.querySelectorAll('audio,video'), mute);
         follow('gd', isOn('guide') && finePointer);
@@ -191,6 +192,23 @@
         }
     }
 
+    // SMIL animations run on the clock of their own <svg>: no CSS rule reaches them.
+    function smil() {
+        each(d.querySelectorAll('svg'), function (svg) {
+            try {
+                if (state.motion) {
+                    if (!svg.animationsPaused() && svg.querySelector('animate,animateTransform,animateMotion,set')) {
+                        svg.pauseAnimations();
+                        svg.okaccess = 1;
+                    }
+                } else if (svg.okaccess) {
+                    svg.okaccess = 0;
+                    svg.unpauseAnimations();
+                }
+            } catch (e) {}
+        });
+    }
+
     function pageCss() {
         if (d.getElementById('okaccess-css')) {
             return;
@@ -231,7 +249,8 @@
                 on('links') + ' :is(button,[role=button],input[type=submit],input[type=button],[' + CLICK + ']){outline:2px solid #000!important;outline-offset:2px!important;box-shadow:0 0 0 2px #fff!important}' +
                 on('links') + ' :focus-visible{outline:3px solid #000!important;outline-offset:2px!important;box-shadow:0 0 0 6px #ffd400!important}' +
                 // A tiny duration instead of "none": transitionend / animationend listeners still fire.
-                on('motion') + ' *,' + on('motion') + ' *::before,' + on('motion') + ' *::after{animation-duration:.001ms!important;' +
+                // The root too: its scroll-behavior is the one that drives the page's own scrolling.
+                on('motion') + ',' + on('motion') + ' *,' + on('motion') + ' *::before,' + on('motion') + ' *::after{animation-duration:.001ms!important;' +
                 'animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}' +
                 on('cursor') + ' *{cursor:' + arrow('000') + ',auto!important}' +
                 on('cursor') + ' :is(' + clickable + ',label,select,[onclick],[' + CLICK + ']),' + on('cursor') + ' :is(a,button,[' + CLICK + ']) *{cursor:' + arrow('ffd400') + ',pointer!important}' +
